@@ -39,6 +39,10 @@ void AFPChara::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
     // Updated LookUp to LookUpDown
     PlayerInputComponent->BindAxis("LookUpDown", this, &APawn::AddControllerPitchInput);
     PlayerInputComponent->BindAxis("Turn", this, &APawn::AddControllerYawInput);
+
+    // Bind the Jump action to Unreal's built-in Jump and StopJumping functions
+    PlayerInputComponent->BindAction("Jump", IE_Pressed, this, &ACharacter::Jump);
+    PlayerInputComponent->BindAction("Jump", IE_Released, this, &ACharacter::StopJumping);
 }
 
 void AFPChara::MoveForward(float Value)
