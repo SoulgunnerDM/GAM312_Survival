@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Camera/CameraComponent.h" // Required for the First Person Camera
+#include "BuildingPart.h"           // Required for placeable shelter objects
 #include "FPChara.generated.h"      // MUST be the final include
 
 UCLASS()
@@ -33,6 +34,7 @@ protected:
     // Movement functions to be bound to WASD
     void MoveForward(float Value);
     void MoveRight(float Value);
+
     // Interaction function bound to the 'E' key
     void Interact();
 
@@ -49,7 +51,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Player Stats")
     float Hunger = 100.0f;
 
-    // RUBRIC REQUIREMENT 1.3: Stamina (float), Decrease when performing tasks, restores over time
+    // Stamina (float), Decrease when performing tasks, restores over time
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Player Stats")
     float Stamina = 100.0f;
 
@@ -62,4 +64,37 @@ public:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Player Inventory")
     int32 Berry = 0;
+
+    // Blueprint classes to spawn when selected in the HUD (Assigned in BP_FPChara Details)
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Building")
+    TSubclassOf<ABuildingPart> WallClass;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Building")
+    TSubclassOf<ABuildingPart> FloorClass;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Building")
+    TSubclassOf<ABuildingPart> CeilingClass;
+
+    // Tracks the active ghost/preview shelter piece moving along the player's trace
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Building")
+    ABuildingPart* CurrentPreviewPart = nullptr;
+
+    // Tracks whether the building HUD widget is currently open
+    UPROPERTY(BlueprintReadWrite, Category = "Building")
+    bool bIsBuildMenuOpen = false;
+
+    // Spawns the selected shelter part if resource requirements are met (Called by UI buttons)
+    UFUNCTION(BlueprintCallable, Category = "Building")
+    void SelectBuildingPart(EBuildingType PartType);
+
+    // Locks the preview piece into the world, enables collision, and deducts inventory
+    UFUNCTION(BlueprintCallable, Category = "Building")
+    void PlaceBuildingPart();
+
+    // Toggles the building HUD open and closed (Bound to keypress)
+    void ToggleBuildMenu();
+
+    // Blueprint event implemented in BP_FPChara to add/remove the UMG Widget from viewport
+    UFUNCTION(BlueprintImplementableEvent, Category = "Building")
+    void OnToggleBuildMenu(bool bOpen);
 };

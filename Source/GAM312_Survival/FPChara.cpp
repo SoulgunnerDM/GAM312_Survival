@@ -2,6 +2,8 @@
 #include "Components/CapsuleComponent.h"
 #include "DrawDebugHelpers.h" // Needed for the trace line
 #include "ResourceNode.h"     // Needed to interact with resources
+#include "BuildingPart.h"     // Needed for placeable shelter objects
+#include "Engine/Engine.h"    // Needed for on-screen debug messages
 
 AFPChara::AFPChara()
 {
@@ -24,24 +26,51 @@ void AFPChara::BeginPlay()
 void AFPChara::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+
+    // Move the active building preview object via line trace collision
+    if (CurrentPreviewPart != nullptr)
+    {
+        FVector StartLocation = FirstPersonCamera->GetComponentLocation();
+        FVector ForwardVector = FirstPersonCamera->GetForwardVector();
+        FVector EndLocation = StartLocation + (ForwardVector * 600.0f); // 600 units building reach
+
+        FHitResult HitResult;
+        FCollisionQueryParams CollisionParams;
+        CollisionParams.AddIgnoredActor(this);
+        CollisionParams.AddIgnoredActor(CurrentPreviewPart);
+
+        bool bHit = GetWorld()->LineTraceSingleByChannel(HitResult, StartLocation, EndLocation, ECC_Visibility, CollisionParams);
+
+        // Snap the preview piece to the trace hit point, or float at max reach if aiming at the sky
+        FVector TargetLocation = bHit ? HitResult.Location : EndLocation;
+        CurrentPreviewPart->SetActorLocation(TargetLocation);
+
+        // Rotate the piece to match the player's horizontal camera direction
+        FRotator NewRotation = FRotator(0.0f, GetControlRotation().Yaw, 0.0f);
+        CurrentPreviewPart->SetActorRotation(NewRotation);
+    }
 }
 
 void AFPChara::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-    // movement and camera bindings
+    // Movement and camera bindings
     PlayerInputComponent->BindAxis("MoveForwardBack", this, &AFPChara::MoveForward);
     PlayerInputComponent->BindAxis("MoveLeftRight", this, &AFPChara::MoveRight);
     PlayerInputComponent->BindAxis("LookUpDown", this, &APawn::AddControllerPitchInput);
     PlayerInputComponent->BindAxis("Turn", this, &APawn::AddControllerYawInput);
 
-    // jump bindings
+    // Jump bindings
     PlayerInputComponent->BindAction("Jump", IE_Pressed, this, &ACharacter::Jump);
     PlayerInputComponent->BindAction("Jump", IE_Released, this, &ACharacter::StopJumping);
 
     // Bind the Interact Action (Mapped to 'E' in Project Settings)
     PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AFPChara::Interact);
+
+    // Bind Building System Actions (Mapped to 'B' and 'Left Mouse Button' in Project Settings)
+    PlayerInputComponent->BindAction("ToggleBuildMenu", IE_Pressed, this, &AFPChara::ToggleBuildMenu);
+    PlayerInputComponent->BindAction("PlaceBuilding", IE_Pressed, this, &AFPChara::PlaceBuildingPart);
 }
 
 void AFPChara::MoveForward(float Value)
@@ -96,7 +125,7 @@ void AFPChara::Interact()
         // Trace collision that detects hit objects
         FVector StartLocation = FirstPersonCamera->GetComponentLocation();
         FVector ForwardVector = FirstPersonCamera->GetForwardVector();
-        FVector EndLocation = StartLocation + (ForwardVector * 500.0f); // 500 units reach
+        FVector EndLocation = StartLocation + (ForwardVector * 200.0f); // 200 units reach
 
         FHitResult HitResult;
         FCollisionQueryParams CollisionParams;
@@ -120,6 +149,89 @@ void AFPChara::Interact()
                     HitResource->CollectResource(this);
                 }
             }
+        }
+    }
+}
+
+void AFPChara::ToggleBuildMenu()
+{
+    // Flip the menu state and notify Blueprints to add/remove the UMG widget
+    bIsBuildMenuOpen = !bIsBuildMenuOpen;
+    OnToggleBuildMenu(bIsBuildMenuOpen);
+}
+
+void AFPChara::SelectBuildingPart(EBuildingType PartType)
+{
+    // Clean up any existing unplaced preview object before spawning a new one
+    if (CurrentPreviewPart != nullptr)
+    {
+        CurrentPreviewPart->Destroy();
+        CurrentPreviewPart = nullptr;
+    }
+
+    TSubclassOf<ABuildingPart> ClassToSpawn = nullptr;
+
+    // Check required resources for each craftable shelter item
+    if (PartType == EBuildingType::Wall && Wood >= 2)
+    {
+        ClassToSpawn = WallClass;
+    }
+    else if (PartType == EBuildingType::Floor && Wood >= 2 && Stone >= 1)
+    {
+        ClassToSpawn = FloorClass;
+    }
+    else if (PartType == EBuildingType::Ceiling && Wood >= 1 && Stone >= 2)
+    {
+        ClassToSpawn = CeilingClass;
+    }
+
+    // Spawn the selected object in the level if the player can afford it
+    if (ClassToSpawn != nullptr)
+    {
+        FVector SpawnLoc = FirstPersonCamera->GetComponentLocation() + (FirstPersonCamera->GetForwardVector() * 300.0f);
+        CurrentPreviewPart = GetWorld()->SpawnActor<ABuildingPart>(ClassToSpawn, SpawnLoc, FRotator::ZeroRotator);
+
+        // Automatically close the HUD so the player can aim and place the piece
+        if (bIsBuildMenuOpen)
+        {
+            ToggleBuildMenu();
+        }
+    }
+    else if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Red, TEXT("Not enough resources to craft this piece!"));
+    }
+}
+
+void AFPChara::PlaceBuildingPart()
+{
+    // Only execute if the player is currently holding a preview piece
+    if (CurrentPreviewPart != nullptr)
+    {
+        // Deduct the required resources from the player's inventory upon placement
+        switch (CurrentPreviewPart->PartType)
+        {
+        case EBuildingType::Wall:
+            Wood -= 2;
+            break;
+        case EBuildingType::Floor:
+            Wood -= 2;
+            Stone -= 1;
+            break;
+        case EBuildingType::Ceiling:
+            Wood -= 1;
+            Stone -= 2;
+            break;
+        }
+
+        // Enable simple collision on the placed object and release it into the world
+        CurrentPreviewPart->SetPlacedState(true);
+        CurrentPreviewPart = nullptr;
+
+        if (GEngine)
+        {
+            FString Msg = FString::Printf(TEXT("Placed! Remaining - Wood: %d | Stone: %d"), Wood, Stone);
+            GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Cyan, Msg);
         }
     }
 }
