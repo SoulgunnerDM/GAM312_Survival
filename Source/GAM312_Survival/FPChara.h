@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "Camera/CameraComponent.h" // Required for the First Person Camera
 #include "BuildingPart.h"           // Required for placeable shelter objects
+#include "Blueprint/UserWidget.h"   // Required for the Player Stat HUD widget
 #include "FPChara.generated.h"      // MUST be the final include
 
 UCLASS()
@@ -97,4 +98,12 @@ public:
     // Blueprint event implemented in BP_FPChara to add/remove the UMG Widget from viewport
     UFUNCTION(BlueprintImplementableEvent, Category = "Building")
     void OnToggleBuildMenu(bool bOpen);
+
+    // Blueprint Widget class for the persistent player stats HUD (Assigned in BP_FPChara Details)
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Player HUD")
+    TSubclassOf<class UUserWidget> PlayerHUDClass;
+
+    // Reference to the active HUD widget instance on screen
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player HUD")
+    class UUserWidget* PlayerHUDWidget = nullptr;
 };

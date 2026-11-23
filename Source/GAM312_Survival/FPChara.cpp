@@ -1,4 +1,5 @@
 #include "FPChara.h"
+#include "Blueprint/UserWidget.h" // Required for creating and displaying the Player Stat HUD widget
 #include "Components/CapsuleComponent.h"
 #include "DrawDebugHelpers.h" // Needed for the trace line
 #include "ResourceNode.h"     // Needed to interact with resources
@@ -21,6 +22,16 @@ void AFPChara::BeginPlay()
 
     // Call UpdateStats every 1.0 seconds, looping continuously
     GetWorldTimerManager().SetTimer(StatTimerHandle, this, &AFPChara::UpdateStats, 1.0f, true);
+
+    // Create and add the persistent Player Stat HUD widget to the viewport on startup
+    if (PlayerHUDClass != nullptr)
+    {
+        PlayerHUDWidget = CreateWidget<UUserWidget>(GetWorld(), PlayerHUDClass);
+        if (PlayerHUDWidget != nullptr)
+        {
+            PlayerHUDWidget->AddToViewport();
+        }
+    }
 }
 
 void AFPChara::Tick(float DeltaTime)
