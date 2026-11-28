@@ -1,5 +1,5 @@
-#include "Engine/Engine.h"
 #include "ResourceNode.h"
+#include "Engine/Engine.h"
 #include "FPChara.h" // Include player so we can add to their inventory
 
 AResourceNode::AResourceNode()
