@@ -38,6 +38,30 @@ void AFPChara::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
 
+    // Stop processing game-loop timers and building previews once the player has won or lost
+    if (bGameOver)
+    {
+        return;
+    }
+
+    // Lose Condition 1: Player health reaches 0
+    if (Health <= 0.0f)
+    {
+        TriggerEndGame(false);
+        return;
+    }
+
+    // Decrement the allotted countdown timer each frame
+    TimeRemaining -= DeltaTime;
+
+    // Lose Condition 2: Time runs out before all objectives are completed
+    if (TimeRemaining <= 0.0f)
+    {
+        TimeRemaining = 0.0f;
+        TriggerEndGame(false);
+        return;
+    }
+
     // Move the active building preview object via line trace collision
     if (CurrentPreviewPart != nullptr)
     {
@@ -239,10 +263,58 @@ void AFPChara::PlaceBuildingPart()
         CurrentPreviewPart->SetPlacedState(true);
         CurrentPreviewPart = nullptr;
 
+        // Count each placed shelter piece toward the player's win objectives
+        CompleteObjective();
+
         if (GEngine)
         {
-            FString Msg = FString::Printf(TEXT("Placed! Remaining - Wood: %d | Stone: %d"), Wood, Stone);
+            FString Msg = FString::Printf(TEXT("Placed! Objectives: %d/%d | Remaining - Wood: %d | Stone: %d"),
+                ObjectivesCompleted, TotalObjectivesRequired, Wood, Stone);
             GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Cyan, Msg);
         }
+    }
+}
+
+void AFPChara::CompleteObjective()
+{
+    // Prevent late objective completions after the game loop has ended
+    if (bGameOver)
+    {
+        return;
+    }
+
+    ObjectivesCompleted++;
+
+    // Win Condition: All required objectives completed while time still remains
+    if (ObjectivesCompleted >= TotalObjectivesRequired && TimeRemaining > 0.0f)
+    {
+        TriggerEndGame(true);
+    }
+}
+
+void AFPChara::TriggerEndGame(bool bPlayerWon)
+{
+    bGameOver = true;
+
+    // Select the appropriate widget class based on win or lose outcome
+    TSubclassOf<UUserWidget> SelectedWidgetClass = bPlayerWon ? WinWidgetClass : LoseWidgetClass;
+
+    if (SelectedWidgetClass)
+    {
+        UUserWidget* EndWidget = CreateWidget<UUserWidget>(GetWorld(), SelectedWidgetClass);
+        if (EndWidget)
+        {
+            EndWidget->AddToViewport(10);
+        }
+    }
+
+    // Switch input mode to UI Only and show cursor so the player can click Restart or Quit
+    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        FInputModeUIOnly InputMode;
+        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        PC->SetInputMode(InputMode);
+        PC->bShowMouseCursor = true;
+        PC->SetPause(true);
     }
 }

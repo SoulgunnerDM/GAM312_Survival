@@ -106,4 +106,39 @@ public:
     // Reference to the active HUD widget instance on screen
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player HUD")
     class UUserWidget* PlayerHUDWidget = nullptr;
+
+    // ==================== STEPPING STONE SIX: GAME LOOP ====================
+
+    /** Total time allotted in seconds to complete all survival objectives */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game Loop")
+    float TimeRemaining = 120.0f;
+
+    /** Number of objectives the player has currently completed (e.g., resources gathered or parts built) */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game Loop")
+    int32 ObjectivesCompleted = 0;
+
+    /** Total number of objectives required to trigger the Win condition */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game Loop")
+    int32 TotalObjectivesRequired = 3;
+
+    /** Tracks whether the match has already ended so Win/Lose triggers only once */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Game Loop")
+    bool bGameOver = false;
+
+    /** Widget class assigned in Blueprint for the Win screen */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
+    TSubclassOf<UUserWidget> WinWidgetClass;
+
+    /** Widget class assigned in Blueprint for the Lose screen */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
+    TSubclassOf<UUserWidget> LoseWidgetClass;
+
+    /** Increments objective progress and checks if the player has won within the time limit */
+    UFUNCTION(BlueprintCallable, Category = "Game Loop")
+    void CompleteObjective();
+
+    /** Displays the Win or Lose widget, unlocks the mouse cursor, and pauses gameplay */
+    UFUNCTION(BlueprintCallable, Category = "Game Loop")
+    void TriggerEndGame(bool bPlayerWon);
+
 };
