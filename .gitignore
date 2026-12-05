@@ -12,3 +12,7 @@ Build/
 *.obj
 *.ilk
 *.DS_Store
+.vscode/
+*.code-workspace
+Makefile
+.ignore
